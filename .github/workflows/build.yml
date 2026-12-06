@@ -1,0 +1,55 @@
+name: Build kernel j6lte
+
+on:
+  workflow_dispatch:
+    inputs:
+      defconfig:
+        description: defconfig to use
+        default: exynos7870-j6lte_defconfig
+  push:
+    branches: [anonymus-coder1-kernel-permissive]
+    paths-ignore: ['.github/**']
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Install toolchain and deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-9 gcc-9-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            bc bison flex libssl-dev libelf-dev libncurses-dev cpio kmod ccache device-tree-compiler
+          aarch64-linux-gnu-gcc-9 --version | head -1
+
+      - name: Build
+        run: |
+          set -o pipefail
+          export ARCH=arm64
+          export ANDROID_MAJOR_VERSION=q
+          export ANDROID_PLATFORM_VERSION=10
+          DEFCONFIG="${{ github.event.inputs.defconfig || 'exynos7870-j6lte_defconfig' }}"
+          MK="make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc-9 HOSTCC=gcc-9 KCFLAGS=-Wno-error"
+          $MK $DEFCONFIG
+          $MK -j$(nproc) 2>&1 | tee build.log
+
+      - name: Collect output
+        if: always()
+        run: |
+          mkdir -p dist
+          cp out/arch/arm64/boot/Image dist/ 2>/dev/null || true
+          find out/arch/arm64/boot -name '*.dtb' -exec cp {} dist/ \; 2>/dev/null || true
+          cp out/.config dist/config.txt 2>/dev/null || true
+          cp build.log dist/ 2>/dev/null || true
+          grep -a "Linux version" out/include/generated/compile.h dist/build.log 2>/dev/null | head -3 || true
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-j6lte
+          path: dist/
