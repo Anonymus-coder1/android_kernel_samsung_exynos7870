@@ -587,7 +587,7 @@ void ksu_load_allow_list()
 	}
 
 	// get file version
-	if (kernel_read(fp, &version, sizeof(version), &off) != sizeof(version)) {
+		if (ksu_kernel_read_compat(fp, &version, sizeof(version), &off) != sizeof(version)) {
 		pr_err("allowlist read version: %d failed\n", version);
 		goto exit;
 	}
@@ -605,7 +605,7 @@ void ksu_load_allow_list()
 	while (true) {
 		struct app_profile profile;
 
-		if (ksu_kernel_read_compat(fp, &version, app_profile_size, &off);
+				ret = ksu_kernel_read_compat(fp, &profile, app_profile_size, &off);
 
 		if (ret != app_profile_size) {
 			if (ret != 0)
