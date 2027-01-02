@@ -5,14 +5,14 @@
 #include "objsec.h"
 #include "linux/version.h"
 #include "klog.h" // IWYU pragma: keep
-#include "ksu.h"
+#include "ksu.h" 
 
 /*
  * Cached SID values for frequently checked contexts.
  * These are resolved once at init and used for fast u32 comparison
  * instead of expensive string operations on every check.
  *
- * A value of 0 means "no cached SID is available" for that context.
+ * A value of 0 means "no cached SID is available" for that context
  * This covers both the initial "not yet cached" state and any case
  * where resolving the SID (e.g. via security_secctx_to_secid) failed.
  * In all such cases we intentionally fall back to the slower
@@ -60,19 +60,20 @@ is_ksu_transition(const struct task_security_struct *old_tsec,
 		  const struct task_security_struct *new_tsec)
 {
 	static u32 ksu_sid;
-	static u32 init_sid;
+	char *secdata;
+	u32 seclen;
+	bool allowed = false;
 
-	/* Résolus une seule fois au premier appel, jamais recalculés ensuite */
 	if (!ksu_sid)
 		security_secctx_to_secid(KERNEL_SU_CONTEXT,
 					 strlen(KERNEL_SU_CONTEXT), &ksu_sid);
-	if (!init_sid)
-		security_secctx_to_secid("u:r:init:s0",
-					 strlen("u:r:init:s0"), &init_sid);
 
-	/* Comparaison d'entiers directe : zéro read_lock(&policy_rwlock),
-	 * zéro allocation mémoire, sur le chemin le plus chaud du kernel */
-	return old_tsec->sid == init_sid && new_tsec->sid == ksu_sid;
+	if (security_secid_to_secctx(old_tsec->sid, &secdata, &seclen))
+		return false;
+
+	allowed = (!strcmp("u:r:init:s0", secdata) && new_tsec->sid == ksu_sid);
+	security_release_secctx(secdata, seclen);
+	return allowed;
 }
 #endif
 
